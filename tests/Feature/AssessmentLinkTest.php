@@ -361,7 +361,7 @@ class AssessmentLinkTest extends TestCase
 
     protected function answer(AssessmentLink $link, $capturedAt = null): NeedsAssessment
     {
-        return NeedsAssessment::create([
+        $row = NeedsAssessment::create([
             'assessment_link_id' => $link->id,
             'community_id' => $link->community_id,
             'quarter' => $link->quarter,
@@ -371,6 +371,15 @@ class AssessmentLinkTest extends TestCase
             'respondent_first_name' => 'Maria',
             'respondent_last_name' => 'Santos',
         ]);
+
+        if ($capturedAt !== null) {
+            $row->newQuery()->whereKey($row->id)->update([
+                'created_at' => $capturedAt,
+                'updated_at' => $capturedAt,
+            ]);
+        }
+
+        return $row->refresh();
     }
 
     public function test_the_arrivals_strip_counts_only_this_links_answers(): void

@@ -3,6 +3,7 @@
 namespace App\Livewire\Programs;
 
 use App\Models\Activity;
+use App\Models\ActivityEvaluation;
 use App\Models\ActivityImport;
 use App\Models\Beneficiary;
 use App\Models\BudgetUtilization;
@@ -254,6 +255,10 @@ class Hub extends Component
 
         $activities = $this->program->activities()->orderBy('planned_start_date')->get();
 
+        $evaluationResponses = ActivityEvaluation::query()
+            ->whereIn('activity_id', $activities->pluck('id'))
+            ->count();
+
         // The enrolled roster is PAGINATED (owner request 2026-10-05): a mature
         // program can carry hundreds of beneficiaries and the table had no
         // bound. Its own page name keeps it independent of any other paginator
@@ -452,6 +457,7 @@ class Hub extends Component
                 config('smartcemes.statuses.program')
             ),
             'activities' => $activities,
+            'evaluationResponses' => $evaluationResponses,
             'attendancesByActivity' => $attendancesByActivity,
             'attendeesByActivity' => $attendeesByActivity,
             'assignedFacultyByActivity' => $assignedFaculty

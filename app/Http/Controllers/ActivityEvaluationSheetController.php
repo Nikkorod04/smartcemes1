@@ -20,6 +20,8 @@ class ActivityEvaluationSheetController extends Controller
         // render under this one.
         abort_unless($link->activity_id === $activity->id, 404);
 
+        abort_unless(auth()->user()->can('viewEvaluation', $activity), 403);
+
         $link->loadMissing('activity.program');
 
         return view('activities.evaluation-sheet', [

@@ -166,7 +166,7 @@ same import is available. In the hub you can:
 4. Go back and click **Attendance** on a project instead.
 
 **Expected:** the hub opens on its **Activities** tab. Open an activity's **Records** modal to serve
-the generated **attendance** template (the enrolled roster is pre-filled) or the **evaluation**
+the generated **attendance** template (the project roster is pre-filled) or the **evaluation**
 template (pre/post 0–100, satisfaction 1–5). Both are **import-only**: download → fill → upload →
 parse → review the per-row states → confirm.
 

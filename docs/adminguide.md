@@ -158,7 +158,7 @@ warn-and-confirm — it is blocked.
 
 2. Click **Records** on an activity → **Attendance** tab.
 
-**Expected:** an upload step with a **Download official template** link (the enrolled roster is
+**Expected:** an upload step with a **Download official template** link (the project roster is
 pre-filled) and a file picker. Attendance is **import-only** (v4.13) — the manual attendance panel
 was removed: download → fill the Status column (present / absent / excused / late; blank = leave
 unrecorded) → upload → **Parse file →** → review the per-row states → **Confirm & import

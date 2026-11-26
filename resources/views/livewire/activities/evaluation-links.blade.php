@@ -51,12 +51,17 @@
                     <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="How many days the link stays open">
                         @foreach (range(\App\Models\ActivityEvaluationLink::MIN_DAYS, \App\Models\ActivityEvaluationLink::MAX_DAYS) as $day)
                             <label @class([
-                                'min-w-[2.2rem] flex-1 cursor-pointer rounded-lg border px-0 py-2 text-center text-[12.5px] font-bold transition',
+                                'min-w-[2.6rem] flex-1 cursor-pointer rounded-lg border px-1 py-2 text-center transition',
                                 'border-lnu-800 bg-lnu-800 text-white shadow-sm' => $days === $day,
                                 'border-gray-200 bg-white text-gray-600 hover:border-lnu-300' => $days !== $day,
                             ])>
                                 <input type="radio" wire:model.live="days" value="{{ $day }}" class="sr-only">
-                                {{ $day }}
+                                <span class="block text-[16px] font-extrabold leading-none">{{ $day }}</span>
+                                <span @class([
+                                    'mt-0.5 block text-[10.5px] font-bold uppercase tracking-wide',
+                                    'text-white/70' => $days === $day,
+                                    'text-gray-400' => $days !== $day,
+                                ])>day{{ $day === 1 ? '' : 's' }}</span>
                             </label>
                         @endforeach
                     </div>
@@ -183,13 +188,13 @@
     {{-- Public feedback ---------------------------------------------------- --}}
     <section class="mt-5 sc-card p-5">
         <div class="flex flex-wrap items-start justify-between gap-3">
-            <div>
+            <div class="min-w-0">
                 <h2 class="text-[15px] font-extrabold tracking-tight">Public feedback</h2>
-                <p class="mt-0.5 text-[11.5px] text-gray-500">
-                    Anonymous responses from every session link on this activity. The XLSX evaluation import stays separate.
+                <p class="mt-0.5 max-w-2xl text-[11.5px] leading-relaxed text-gray-500">
+                    Anonymous F-CES-004 answers from every session link on this activity. The XLSX evaluation import stays separate, so these scores never change a beneficiary's record.
                 </p>
             </div>
-            <div class="flex items-baseline gap-2">
+            <div class="flex shrink-0 items-baseline gap-2">
                 <span class="text-[26px] font-extrabold leading-none tracking-tight text-lnu-800">{{ $average ?? '—' }}</span>
                 <span class="text-[11px] font-semibold text-gray-400">average of {{ $total }}</span>
             </div>
@@ -200,34 +205,253 @@
                 No responses yet. Show the QR at the end of the session and the count will appear here.
             </p>
         @else
-            <div class="mt-4 grid gap-4 sm:grid-cols-2">
-                <div class="space-y-1.5">
-                    @foreach (array_reverse($distribution, true) as $score => $count)
-                        @php($pct = $total > 0 ? round($count / $total * 100) : 0)
-                        <div class="flex items-center gap-2">
-                            <span class="w-3 text-right text-[11px] font-bold text-gray-500">{{ $score }}</span>
-                            <div class="h-2 flex-1 overflow-hidden rounded-full bg-gray-100">
-                                <div class="h-full rounded-full bg-lnu-600" style="width: {{ $pct }}%"></div>
-                            </div>
-                            <span class="w-8 text-right text-[11px] font-semibold text-gray-400">{{ $count }}</span>
+            {{-- Export group. The CSV is the raw rows; the PDF is the summary
+                 sheet that can be filed with the activity records. --}}
+            <div class="mt-3 flex flex-wrap items-center gap-1.5">
+                <a href="{{ route('activities.evaluation.csv', $activity) }}"
+                   class="btn btn-ghost !px-2.5 !py-1.5 !text-[11px]">
+                    <x-sc.icon name="download" class="h-3.5 w-3.5" /> Export CSV
+                </a>
+                <a href="{{ route('activities.evaluation.pdf', $activity) }}" target="_blank" rel="noopener"
+                   class="btn btn-ghost !px-2.5 !py-1.5 !text-[11px]">
+                    <x-sc.icon name="download" class="h-3.5 w-3.5" /> Summary PDF
+                </a>
+                @if (auth()->user()->isAdmin() || auth()->user()->isSecretary())
+                    <a href="{{ route('projects.evaluation.pdf', $project) }}" target="_blank" rel="noopener"
+                       class="btn btn-ghost !px-2.5 !py-1.5 !text-[11px]">
+                        <x-sc.icon name="download" class="h-3.5 w-3.5" /> Whole project PDF
+                    </a>
+                @endif
+            </div>
+
+            {{-- Headline tiles ------------------------------------------------ --}}
+            <div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                <div class="rounded-xl border border-gray-100 bg-gray-50/70 px-3 py-2.5">
+                    <p class="text-[10px] font-bold uppercase tracking-wide text-gray-400">Responses</p>
+                    <p class="mt-0.5 text-[20px] font-extrabold leading-none tracking-tight text-charcoal">{{ $summary['total'] }}</p>
+                    <p class="mt-1 text-[10.5px] font-medium text-gray-400">{{ $summary['comment_count'] }} with a written comment</p>
+                </div>
+                <div class="rounded-xl border border-gray-100 bg-gray-50/70 px-3 py-2.5">
+                    <p class="text-[10px] font-bold uppercase tracking-wide text-gray-400">Average score</p>
+                    <p class="mt-0.5 text-[20px] font-extrabold leading-none tracking-tight text-lnu-800">{{ $summary['average'] ?? '—' }}<span class="text-[11px] font-bold text-gray-400"> / 5</span></p>
+                    <p class="mt-1 text-[10.5px] font-medium text-gray-400">Headline score from the quality ratings</p>
+                </div>
+                <div class="rounded-xl border border-gray-100 bg-gray-50/70 px-3 py-2.5">
+                    <p class="text-[10px] font-bold uppercase tracking-wide text-gray-400">Self-assessed before → after</p>
+                    <p class="mt-0.5 text-[20px] font-extrabold leading-none tracking-tight text-charcoal">
+                        {{ $summary['before_after']['before'] ?? '—' }}
+                        <span class="text-[13px] font-bold text-gray-400">→</span>
+                        {{ $summary['before_after']['after'] ?? '—' }}
+                    </p>
+                    <p class="mt-1 text-[10.5px] font-medium text-gray-400">
+                        @if ($summary['before_after']['gain'] !== null)
+                            {{ $summary['before_after']['gain'] >= 0 ? '+' : '' }}{{ $summary['before_after']['gain'] }} gain · n = {{ $summary['before_after']['n'] }}
+                        @else
+                            No before/after answers yet
+                        @endif
+                    </p>
+                </div>
+                <div class="rounded-xl border border-gray-100 bg-gray-50/70 px-3 py-2.5">
+                    <p class="text-[10px] font-bold uppercase tracking-wide text-gray-400">Topics requested</p>
+                    <p class="mt-0.5 text-[20px] font-extrabold leading-none tracking-tight text-charcoal">{{ count($summary['topic_requests']) }}</p>
+                    <p class="mt-1 text-[10.5px] font-medium text-gray-400">Distinct answers to “more information”</p>
+                </div>
+            </div>
+
+            {{-- Quality by area ----------------------------------------------- --}}
+            <div class="mt-4">
+                <p class="text-[10.5px] font-bold uppercase tracking-wide text-gray-400">Quality by area</p>
+                <div class="mt-1.5 grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                    @foreach ($summary['dimensions'] as $dimension)
+                        <div class="rounded-lg border border-gray-100 px-2.5 py-2">
+                            <p class="truncate text-[10.5px] font-semibold text-gray-500" title="{{ $dimension['label'] }}">{{ $dimension['label'] }}</p>
+                            <p class="mt-0.5 text-[17px] font-extrabold leading-none tracking-tight {{ $dimension['mean'] === null ? 'text-gray-300' : ($dimension['mean'] >= 4 ? 'text-emerald-600' : ($dimension['mean'] >= 3 ? 'text-charcoal' : 'text-red-600')) }}">
+                                {{ $dimension['mean'] === null ? '—' : $dimension['mean'] }}
+                            </p>
+                            <p class="mt-0.5 text-[10px] font-medium text-gray-400">n = {{ $dimension['n'] }}</p>
                         </div>
                     @endforeach
                 </div>
+                <p class="mt-1.5 text-[10px] leading-relaxed text-gray-400">
+                    Each mean counts only the answers that addressed that area. A dash means nobody rated it yet.
+                </p>
+            </div>
 
-                <div class="space-y-2">
-                    <p class="text-[10.5px] font-bold uppercase tracking-wide text-gray-400">Latest comments</p>
-                    @forelse ($recent as $response)
-                        <div class="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="badge badge-green !text-[10px]">{{ $response->satisfaction }}/5</span>
-                                <span class="text-[10px] font-medium text-gray-400">{{ $response->created_at->format('M j, g:i A') }}</span>
+            {{-- Distribution + requested topics ------------------------------- --}}
+            <div class="mt-4 grid gap-4 lg:grid-cols-2">
+                <div>
+                    <p class="text-[10.5px] font-bold uppercase tracking-wide text-gray-400">Score distribution</p>
+                    <div class="mt-1.5 space-y-1.5">
+                        @foreach (array_reverse($distribution, true) as $score => $count)
+                            @php
+                                $pct = $total > 0 ? round($count / $total * 100) : 0;
+                            @endphp
+                            <div class="flex items-center gap-2">
+                                <span class="w-3 text-right text-[11px] font-bold text-gray-500">{{ $score }}</span>
+                                <div class="h-2 flex-1 overflow-hidden rounded-full bg-gray-100">
+                                    <div class="h-full rounded-full bg-lnu-600" style="width: {{ $pct }}%"></div>
+                                </div>
+                                <span class="w-8 text-right text-[11px] font-semibold text-gray-400">{{ $count }}</span>
                             </div>
-                            <p class="mt-1 line-clamp-3 text-[11.5px] leading-relaxed text-gray-600">{{ $response->comments }}</p>
-                        </div>
-                    @empty
-                        <p class="text-[11.5px] text-gray-400">No written comments yet.</p>
-                    @endforelse
+                        @endforeach
+                    </div>
                 </div>
+
+                <div>
+                    <p class="text-[10.5px] font-bold uppercase tracking-wide text-gray-400">Requested topics</p>
+                    @if (count($summary['topic_requests']) > 0)
+                        <ul class="mt-1.5 space-y-1">
+                            @foreach (array_slice($summary['topic_requests'], 0, 8) as $request)
+                                <li class="flex gap-1.5 text-[11.5px] leading-snug text-gray-600">
+                                    <span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-lnu-400"></span>
+                                    <span>{{ $request }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                        @if (count($summary['topic_requests']) > 8)
+                            <p class="mt-1 text-[10.5px] font-medium text-gray-400">+ {{ count($summary['topic_requests']) - 8 }} more in the CSV export</p>
+                        @endif
+                    @else
+                        <p class="mt-1.5 text-[11.5px] text-gray-400">No topic requests yet.</p>
+                    @endif
+                </div>
+            </div>
+
+            {{-- Every stored answer ------------------------------------------- --}}
+            <div class="mt-5">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <p class="text-[10.5px] font-bold uppercase tracking-wide text-gray-400">Stored answers</p>
+                    <p class="text-[10.5px] font-medium text-gray-400">
+                        Showing {{ $responses->count() }} of {{ $total }}
+                    </p>
+                </div>
+
+                <div class="mt-2 space-y-2">
+                    @foreach ($responses as $response)
+                        @php
+                            $detail = is_array($response->responses) ? $response->responses : [];
+                            $deliveryRows = collect($detail['delivery'] ?? [])
+                                ->filter(fn ($row) => filled($row['topic'] ?? null) || filled($row['speaker'] ?? null) || filled($row['rating'] ?? null))
+                                ->values();
+                            $beforeAfterRows = collect($detail['before_after'] ?? [])
+                                ->filter(fn ($row) => filled($row['topic'] ?? null) || filled($row['before'] ?? null) || filled($row['after'] ?? null))
+                                ->values();
+                            $hasDetail = count($detail) > 0;
+                            $scoreBadge = $response->satisfaction >= 4 ? 'badge-green' : ($response->satisfaction >= 3 ? 'badge-gold' : 'badge-red');
+                        @endphp
+                        <details class="group rounded-xl border border-gray-100 bg-white open:border-lnu-200 open:bg-lnu-50/20">
+                            <summary class="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
+                                <div class="flex min-w-0 items-center gap-2">
+                                    <span class="badge {{ $scoreBadge }} !text-[10px]">{{ $response->satisfaction }}/5</span>
+                                    <span class="text-[10.5px] font-medium text-gray-400">{{ $response->created_at->format('M j, Y g:i A') }}</span>
+                                    <span class="min-w-0 truncate text-[11.5px] text-gray-600">
+                                        {{ $response->comments ?: 'No written comment' }}
+                                    </span>
+                                </div>
+                                <x-sc.icon name="chevron" class="h-4 w-4 shrink-0 text-gray-300 transition group-open:rotate-180" />
+                            </summary>
+
+                            <div class="border-t border-gray-100 px-3 py-3">
+                                @if (! $hasDetail)
+                                    <p class="text-[11.5px] text-gray-400">
+                                        This answer was submitted before the full F-CES-004 sections were collected. Only the headline score and comment are available.
+                                    </p>
+                                @else
+                                    <div class="grid gap-3 sm:grid-cols-2">
+                                        <div>
+                                            <p class="text-[10px] font-bold uppercase tracking-wide text-gray-400">Quality ratings</p>
+                                            <table class="mt-1 w-full text-[11px]">
+                                                <tbody>
+                                                    @foreach (['group_activities' => 'Participant/group activities', 'facilitation' => 'Facilitation by trainers', 'food' => 'Food', 'venue' => 'Venue'] as $key => $label)
+                                                        @if (isset($detail[$key]))
+                                                            <tr class="border-b border-gray-50 last:border-0">
+                                                                <td class="py-1 pr-2 text-gray-500">{{ $label }}</td>
+                                                                <td class="py-1 text-right font-bold text-charcoal">{{ $detail[$key] }}/5</td>
+                                                            </tr>
+                                                        @endif
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
+                                        </div>
+
+                                        @if ($deliveryRows->isNotEmpty())
+                                            <div>
+                                                <p class="text-[10px] font-bold uppercase tracking-wide text-gray-400">Delivery of topics</p>
+                                                <table class="mt-1 w-full text-[11px]">
+                                                    <tbody>
+                                                        @foreach ($deliveryRows as $row)
+                                                            <tr class="border-b border-gray-50 last:border-0">
+                                                                <td class="py-1 pr-2 text-gray-600">
+                                                                    {{ $row['topic'] ?: 'Topic not named' }}
+                                                                    @if (filled($row['speaker'] ?? null))
+                                                                        <span class="text-gray-400">· {{ $row['speaker'] }}</span>
+                                                                    @endif
+                                                                </td>
+                                                                <td class="py-1 text-right font-bold text-charcoal">{{ $row['rating'] ? $row['rating'].'/5' : '—' }}</td>
+                                                            </tr>
+                                                        @endforeach
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        @endif
+                                    </div>
+
+                                    @if ($beforeAfterRows->isNotEmpty())
+                                        <div class="mt-3">
+                                            <p class="text-[10px] font-bold uppercase tracking-wide text-gray-400">Before and after (self-assessed)</p>
+                                            <table class="mt-1 w-full text-[11px]">
+                                                <thead>
+                                                    <tr class="text-[10px] uppercase tracking-wide text-gray-400">
+                                                        <th class="py-1 pr-2 text-left font-bold">Topic</th>
+                                                        <th class="py-1 text-right font-bold">Before</th>
+                                                        <th class="py-1 text-right font-bold">After</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach ($beforeAfterRows as $row)
+                                                        <tr class="border-b border-gray-50 last:border-0">
+                                                            <td class="py-1 pr-2 text-gray-600">{{ $row['topic'] ?: 'Topic not named' }}</td>
+                                                            <td class="py-1 text-right font-bold text-charcoal">{{ $row['before'] ?? '—' }}</td>
+                                                            <td class="py-1 text-right font-bold text-charcoal">{{ $row['after'] ?? '—' }}</td>
+                                                        </tr>
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    @endif
+                                @endif
+
+                                @if (filled($detail['more_topics'] ?? null))
+                                    <div class="mt-3 rounded-lg bg-gray-50 px-2.5 py-2">
+                                        <p class="text-[10px] font-bold uppercase tracking-wide text-gray-400">Wants more information on</p>
+                                        <p class="mt-0.5 text-[11.5px] leading-relaxed text-gray-600">{{ $detail['more_topics'] }}</p>
+                                    </div>
+                                @endif
+
+                                @if ($response->comments)
+                                    <div class="mt-3 rounded-lg bg-gray-50 px-2.5 py-2">
+                                        <p class="text-[10px] font-bold uppercase tracking-wide text-gray-400">Comment</p>
+                                        <p class="mt-0.5 whitespace-pre-line text-[11.5px] leading-relaxed text-gray-600">{{ $response->comments }}</p>
+                                    </div>
+                                @endif
+
+                                <p class="mt-2 text-[10px] font-medium text-gray-300">
+                                    Answered {{ $response->captured_at?->format('M j, Y g:i A') ?? $response->created_at->format('M j, Y g:i A') }}
+                                    · received {{ $response->created_at->format('M j, Y g:i A') }}
+                                </p>
+                            </div>
+                        </details>
+                    @endforeach
+                </div>
+
+                @if ($total > $responses->count())
+                    <div class="mt-3 text-center">
+                        <button type="button" wire:click="showMoreResponses"
+                                class="btn btn-outline !py-1.5 !px-3 !text-[11px]">
+                            Show more answers
+                        </button>
+                    </div>
+                @endif
             </div>
         @endif
     </section>
@@ -299,12 +523,17 @@
                     <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="How many days to keep the link open">
                         @foreach (range(\App\Models\ActivityEvaluationLink::MIN_DAYS, \App\Models\ActivityEvaluationLink::MAX_DAYS) as $day)
                             <label @class([
-                                'min-w-[2.2rem] flex-1 cursor-pointer rounded-lg border px-0 py-2 text-center text-[12.5px] font-bold transition',
+                                'min-w-[2.6rem] flex-1 cursor-pointer rounded-lg border px-1 py-2 text-center transition',
                                 'border-lnu-800 bg-lnu-800 text-white shadow-sm' => $extendDays === $day,
                                 'border-gray-200 bg-white text-gray-600 hover:border-lnu-300' => $extendDays !== $day,
                             ])>
                                 <input type="radio" wire:model.live="extendDays" value="{{ $day }}" class="sr-only">
-                                {{ $day }}
+                                <span class="block text-[16px] font-extrabold leading-none">{{ $day }}</span>
+                                <span @class([
+                                    'mt-0.5 block text-[10.5px] font-bold uppercase tracking-wide',
+                                    'text-white/70' => $extendDays === $day,
+                                    'text-gray-400' => $extendDays !== $day,
+                                ])>day{{ $day === 1 ? '' : 's' }}</span>
                             </label>
                         @endforeach
                     </div>

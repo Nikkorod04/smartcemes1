@@ -8,15 +8,15 @@ Gemini (flash-class).
 
 ---
 
-## Status (2026-10-07)
+## Status (2026-11-25)
 
 | | |
 |---|---|
-| **Tests** | **572 passing / 3318 assertions, 0 failures** |
+| **Tests** | **826 passing / 3,851 assertions, 0 failures** |
 | Original build (Phases 1–5) | ✅ Complete |
 | Adviser revision (P0, R1–R6) | ✅ Complete |
-| **R7 — hardening & docs** | 🔨 **In progress — only the production deploy remains (`AI_HANDOFF.md` §15.4)** |
-| Post-R7 amendments | ✅ §20–§32 complete — see `revisions.md` |
+| **R7 — hardening & docs** | ✅ Complete — deployed to production |
+| Post-R7 and after-defense amendments | ✅ §20–§53 complete — see `revisions.md` |
 
 **The system runs. No feature work is outstanding.** Everything a user can click exists and has been
 smoke-tested by URL across all three roles. The demo set is the five safe-zone projects
@@ -84,7 +84,7 @@ Roles are fixed to exactly three. **AI is admin-only** — secretary and faculty
 ## Verification
 
 ```bash
-vendor/bin/phpunit                   # 572 tests / 3318 assertions — prefer this to `php artisan test`,
+vendor/bin/phpunit                   # 826 tests / 3,851 assertions — prefer this to `php artisan test`,
                                      # which can be SIGTERM'd in the foreground on this machine
 vendor/bin/pint app tests            # style
 
@@ -146,5 +146,5 @@ node docs/prototype/_interagencytest.cjs
 
 ## Out of scope
 
-Per blueprint §1.2: OCR, extra XLSX imports, partner portal, PDF/Excel export, predictive analytics, dark
+Per blueprint §1.2: OCR, extra XLSX imports, partner portal, Excel export, predictive analytics, dark
 mode, ERP/HR integration, mobile, multi-role accounts.

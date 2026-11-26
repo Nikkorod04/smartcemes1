@@ -236,12 +236,30 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/activities/{activity}/attendance', TakeAttendance::class)
         ->middleware(['auth', 'role:admin,secretary'])->name('activities.attendance');
 
+    // Printable attendance sheet for one activity (Admin/Secretary only).
+    Route::get('/activities/{activity}/attendance/pdf', \App\Http\Controllers\ActivityAttendancePdfController::class)
+        ->middleware(['auth', 'role:admin,secretary'])->name('activities.attendance.pdf');
+
     // Anonymous public evaluation QR for one activity (Phase 2).
     Route::get('/activities/{activity}/evaluation', EvaluationLinks::class)
-        ->middleware(['auth', 'role:admin,secretary'])->name('activities.evaluation');
+        ->middleware(['auth', 'role:admin,secretary,faculty'])->name('activities.evaluation');
+
+    // Response exports (2026-11-27). Activity scope follows the screen;
+    // the project roll-up is an office report, so Admin/Secretary only.
+    Route::get('/activities/{activity}/evaluation/export.csv', [\App\Http\Controllers\EvaluationReportController::class, 'activityCsv'])
+        ->middleware(['auth', 'role:admin,secretary,faculty'])->name('activities.evaluation.csv');
+
+    Route::get('/activities/{activity}/evaluation/summary.pdf', [\App\Http\Controllers\EvaluationReportController::class, 'activityPdf'])
+        ->middleware(['auth', 'role:admin,secretary,faculty'])->name('activities.evaluation.pdf');
+
+    Route::get('/projects/{project}/evaluation/export.csv', [\App\Http\Controllers\EvaluationReportController::class, 'projectCsv'])
+        ->middleware(['auth', 'role:admin,secretary'])->name('projects.evaluation.csv');
+
+    Route::get('/projects/{project}/evaluation/summary.pdf', [\App\Http\Controllers\EvaluationReportController::class, 'projectPdf'])
+        ->middleware(['auth', 'role:admin,secretary'])->name('projects.evaluation.pdf');
 
     Route::get('/activities/{activity}/evaluation/{link}/sheet', ActivityEvaluationSheetController::class)
-        ->middleware(['auth', 'role:admin,secretary'])->name('activities.evaluation.sheet');
+        ->middleware(['auth', 'role:admin,secretary,faculty'])->name('activities.evaluation.sheet');
 
     Route::get('/my-projects', MyPrograms::class)->name('projects.my');
 

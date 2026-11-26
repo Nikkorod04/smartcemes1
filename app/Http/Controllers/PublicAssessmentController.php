@@ -165,6 +165,6 @@ class PublicAssessmentController extends Controller
             return now();
         }
 
-        return $captured;
+        return $captured->setTimezone(config('app.timezone'));
     }
 }

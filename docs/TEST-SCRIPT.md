@@ -1,8 +1,8 @@
 # SmartCEMES — Manual Test Script (defence walkthrough)
 
-_Written 2026-09-24 against **blueprint v4.15** and the post-revision architecture (phases P0 + R1–R7,
-recorded in **`revisions.md`**). Supersedes the 2026-09-15 script, which described the pre-revision
-hierarchy. Suite at the time of writing: **465 tests / 2057 assertions, 0 failures**._
+_Updated 2026-11-25 against the current after-defense system (beneficiary redesign + LLM
+evaluation). Suite: **826 tests / 3,851 assertions, 0 failures**. The hierarchy and navigation notes
+below still apply._
 
 > **Read this first.** The hierarchy is four levels, not three:
 >
@@ -99,7 +99,9 @@ regression.
 
 ---
 
-## 2. Create a project — `/projects` → **New Project**
+## 2. Create a project — Manage Extension Programs → College → Program → New project
+
+Open the **CME** program and click **New project** (or go directly to `/projects` and click **New Project**).
 
 | Field | Value |
 |---|---|
@@ -169,14 +171,14 @@ expresses the time.
 >    the hours use `Participants` (R-Q1). The project's **Trainees** *tile* is a different number — a
 >    **distinct beneficiary count** from attendance — so it reads **0** until step 5.
 > 2. **Imported attendance REPLACES the fallback.** That is why `Participants` is set to **5** here,
->    matching the five beneficiaries registered in step 4: the hours then stay at 15 before *and*
+>    matching the five beneficiaries added in step 4: the hours then stay at 15 before *and*
 >    after the import, instead of silently changing when attendance lands.
 
 ---
 
-## 4. Register 5 beneficiaries — hub → **Beneficiaries** tab → Register new (×5)
+## 4. Add 5 beneficiaries — hub → **Beneficiaries** tab → Add beneficiary (×5)
 
-All with Barangay **Sagkahan**, Municipality **Tacloban City**, Category **Parent**:
+All with Community / Partner School **Brgy. Sagkahan**, Category **Parent**:
 
 | Name | Age | Sex |
 |---|---|---|
@@ -186,7 +188,8 @@ All with Barangay **Sagkahan**, Municipality **Tacloban City**, Category **Paren
 | Analyn Custodio | 29 | Female |
 | Eduardo Navarro | 51 | Male |
 
-**Expected:** each row is created and auto-enrolled into the project; the tab shows **5 enrolled**.
+**Expected:** each row is created inside this project; the tab shows **5 active**. A blank contact
+number is saved as blank and displayed as **“No contact provided.”**
 
 ---
 
@@ -194,8 +197,8 @@ All with Barangay **Sagkahan**, Municipality **Tacloban City**, Category **Paren
 
 Attendance is **import-only** (v4.13) through the official template — there is no manual grid.
 
-1. **Download official template.** The enrolled roster is pre-filled with Beneficiary ID, last/first
-   name and barangay.
+1. **Download official template.** The project roster is pre-filled with Beneficiary ID, last/first
+   name, and community/barangay.
 2. Fill the **Status** column (Present / Absent / Excused / Late):
    - **A1** — all 5 → **Present**
    - **A2** — Maria, Josefina, Rogelio, Eduardo → **Present**; Analyn → **Late**

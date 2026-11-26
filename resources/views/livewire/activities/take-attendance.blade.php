@@ -25,6 +25,10 @@
                     </span>
                 @endforeach
                 <span class="badge badge-gray">{{ $counts['unrecorded'] ?? 0 }} unrecorded</span>
+                <a href="{{ route('activities.attendance.pdf', $activity) }}" target="_blank" rel="noopener"
+                   class="btn btn-outline !py-1.5 !px-2.5 !text-[11px]">
+                    <x-sc.icon name="download" class="w-3.5 h-3.5" /> Export PDF
+                </a>
             </div>
         </div>
     </section>

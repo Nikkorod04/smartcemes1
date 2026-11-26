@@ -6223,5 +6223,132 @@ The migration never deletes people. On production:
 
 ---
 
+## 54. EVALUATION AND SHARING POLISH (2026-11-27)
+
+### 54.1 Live arrival time
+
+`ShareLinkArrivals` now uses the server’s `created_at` for “last received.” The
+public form sends `captured_at` in UTC, and the database stores a local naive
+datetime, so a just-submitted answer could read “8 hours ago.” `captured_at` is
+also normalised to the app timezone on save. The count was never changed.
+
+### 54.2 Share page
+
+- The duplicate page title under the sticky topbar was removed; the topbar title
+  is the only page heading.
+- The duplicate open/ended count in the “All links” header was removed.
+- The “Open for” day picker now shows **1 day / 2 days / …** with a larger
+  number and label, on both assessment and evaluation links.
+
+### 54.3 Faculty evaluation
+
+- `ActivityPolicy::viewEvaluation()` allows the project lead and assigned faculty
+  to open the evaluation QR page for their own activities.
+- Admin and Secretary keep office-wide access; unassigned faculty are refused.
+- The activity row shows **Evaluation QR** to eligible faculty; attendance
+  remains Admin/Secretary only.
+- `EvaluationLinks`, `EvaluationArrivals` and the printable evaluation card all
+  re-check the activity policy.
+
+### 54.4 Evaluation form follows F-CES-004
+
+The public evaluation form now follows `F-CES-004-Training Evaluation Form`:
+
+- quality ratings for delivery/topics, group activities, facilitation, food and
+  venue;
+- before/after self-assessment per topic;
+- “more information” and comments;
+- the headline `satisfaction` is computed from the quality ratings for the
+  existing activity aggregates;
+- the full answers are stored in `activity_evaluations.responses` (JSON).
+
+The old simple satisfaction payload remains accepted for compatibility.
+Migration: `2026_11_27_000100_add_responses_to_activity_evaluations_table`.
+
+### 54.5 Attendance PDF
+
+- New per-activity A4 portrait attendance sheet.
+- Admin and Secretary only.
+- Includes the project/activity/date/venue, beneficiary, community, status,
+  remarks, summary counts, and blank signature lines.
+- Button added to the tablet attendance page.
+
+### 54.6 Budget chart
+
+The three-slice doughnut was replaced with a two-slice doughnut: Utilized and
+Remaining. The allocation is shown as text, the centre carries the utilization
+percentage, and over-allocation turns red. The old 2x-allocation caveat is gone.
+
+### 54.7 Deferred
+
+The delete action on assessment links was deferred by the owner.
+
+Full suite after this pass: **832 passed / 3,874 assertions**.
+
+---
+
+## 55. EVALUATION RESPONSES: VIEW AND EXPORTS (2026-11-27)
+
+### 55.1 One summary, four surfaces
+
+`ActivityEvaluationSummary` reads the stored `responses` JSON and returns the
+headline average, the score distribution, one mean per F-CES-004 quality area,
+the self-assessed before/after means and gain, and the requested topics. The
+activity page, the activity CSV, the activity PDF and the project roll-up all
+read this service, so their numbers cannot drift apart.
+
+Each area mean counts only the answers that addressed it and carries its own
+`n`. A legacy response with no section detail still contributes to the headline
+average, but not to a dimension it never answered.
+
+### 55.2 Responses on the activity page
+
+The "Public feedback" card now shows:
+
+- headline tiles for responses, average, before -> after, and requested topics;
+- a quality-by-area grid with mean and n;
+- the score distribution and the distinct requested topics;
+- every stored answer as an expandable row: quality ratings, delivery rows,
+  before/after rows, "wants more information on", the comment, and both the
+  respondent time and the server arrival time.
+
+The page loads the latest 10 answers and a **Show more answers** button adds 20
+at a time, so a mature activity does not render a wall of JSON on the QR screen.
+
+### 55.3 CSV export
+
+One row per response, with project/activity context, both timestamps, the
+headline score, each quality area, per-response delivery/before/after means, the
+topic and speaker rows, the requested topics, and the comment. UTF-8 BOM so
+Excel opens it correctly. Activity CSV follows the activity screen (Admin,
+Secretary, project lead, assigned faculty).
+
+### 55.4 PDF summary
+
+An A4 portrait summary with the institutional letterhead, headline tiles, the
+quality table, the score distribution, the requested topics, the latest written
+comments, a note that before/after is self-assessed, and the Prepared by /
+Noted by signature block. The project version adds a per-activity breakdown
+table.
+
+### 55.5 Project roll-up
+
+The project hub activities card shows **Evaluation CSV** and **Evaluation PDF**
+when the project has responses. The roll-up is Admin/Secretary only: it contains
+comments from every activity in the project, including activities a faculty
+member is not assigned to. Activity-scoped exports keep the narrower faculty
+access.
+
+### 55.6 Explicitly not done yet
+
+- No small-n suppression or caveat threshold; means are shown with n.
+- Public feedback still does not change `satisfaction_rating` or any
+  per-beneficiary pre/post mean. Those remain the XLSX import's job.
+- No edit/delete on a stored response.
+
+Full suite after this pass: **837 passed / 3,910 assertions**.
+
+---
+
 _End of plan. Update this file as each phase lands — record what actually changed, what broke,
 and any decision that shifted. This file is the working record for the revision._

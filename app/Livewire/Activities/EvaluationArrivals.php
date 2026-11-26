@@ -31,11 +31,16 @@ class EvaluationArrivals extends Component
     {
         $this->guard();
 
-        $link = ActivityEvaluationLink::query()->whereKey($this->linkId)->first();
+        $link = ActivityEvaluationLink::with('activity.program')->whereKey($this->linkId)->first();
+
+        abort_unless(
+            $link !== null && auth()->user()->can('viewEvaluation', $link->activity),
+            403,
+        );
 
         $stats = $link
             ? $link->evaluations()
-                ->selectRaw('count(*) as total, avg(satisfaction) as average, max(coalesce(captured_at, created_at)) as last_at')
+                ->selectRaw('count(*) as total, avg(satisfaction) as average, max(created_at) as last_at')
                 ->first()
             : null;
 
@@ -50,7 +55,7 @@ class EvaluationArrivals extends Component
     private function guard(): void
     {
         abort_unless(
-            in_array(auth()->user()?->role, [User::ROLE_ADMIN, User::ROLE_SECRETARY], true),
+            in_array(auth()->user()?->role, [User::ROLE_ADMIN, User::ROLE_SECRETARY, User::ROLE_FACULTY], true),
             403,
         );
     }

@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The unauthenticated public evaluation form for one activity (Phase 2).
@@ -49,6 +50,20 @@ class PublicActivityEvaluationController extends Controller
                 'clientUuid' => (string) Str::uuid(),
                 'maxComments' => 1000,
                 'labels' => self::labels(),
+                'qualityLabels' => [
+                    1 => 'Poor',
+                    2 => 'Fair',
+                    3 => 'Good',
+                    4 => 'Very Good',
+                    5 => 'Excellent',
+                ],
+                'knowledgeLabels' => [
+                    1 => 'No knowledge',
+                    2 => 'A little',
+                    3 => 'Some',
+                    4 => 'A lot',
+                    5 => 'Excellent',
+                ],
             ],
         ]);
     }
@@ -76,13 +91,86 @@ class PublicActivityEvaluationController extends Controller
             return response()->json(['status' => 'created'], 201);
         }
 
-        $data = $request->validate([
-            'satisfaction' => ['required', 'integer', 'between:1,5'],
+        $detailed = $request->has('group_activities') || $request->has('delivery');
+
+        $rules = [
+            'satisfaction' => [$detailed ? 'nullable' : 'required', 'integer', 'between:1,5'],
             'comments' => ['nullable', 'string', 'max:1000'],
             'client_uuid' => ['nullable', 'uuid'],
             'captured_at' => ['nullable', 'date'],
-        ]);
+        ];
 
+        if ($detailed) {
+            $rules += [
+                'group_activities' => ['required', 'integer', 'between:1,5'],
+                'facilitation' => ['required', 'integer', 'between:1,5'],
+                'food' => ['required', 'integer', 'between:1,5'],
+                'venue' => ['required', 'integer', 'between:1,5'],
+                'delivery' => ['nullable', 'array', 'max:4'],
+                'delivery.*.topic' => ['nullable', 'string', 'max:255'],
+                'delivery.*.speaker' => ['nullable', 'string', 'max:255'],
+                'delivery.*.rating' => ['nullable', 'integer', 'between:1,5'],
+                'before_after' => ['nullable', 'array', 'max:4'],
+                'before_after.*.topic' => ['nullable', 'string', 'max:255'],
+                'before_after.*.before' => ['nullable', 'integer', 'between:1,5'],
+                'before_after.*.after' => ['nullable', 'integer', 'between:1,5'],
+                'more_topics' => ['nullable', 'string', 'max:1000'],
+            ];
+        }
+
+        $data = $request->validate($rules);
+
+        $responses = null;
+        $satisfaction = $data['satisfaction'] ?? null;
+
+        if ($detailed) {
+            $delivery = collect($data['delivery'] ?? [])
+                ->filter(fn ($row) => filled($row['topic'] ?? null) || filled($row['speaker'] ?? null) || filled($row['rating'] ?? null))
+                ->values();
+
+            if ($delivery->contains(fn ($row) => (filled($row['topic'] ?? null) || filled($row['speaker'] ?? null)) && empty($row['rating']))) {
+                throw ValidationException::withMessages([
+                    'delivery' => 'Rate each topic/speaker row you fill in.',
+                ]);
+            }
+
+            $beforeAfter = collect($data['before_after'] ?? [])
+                ->filter(fn ($row) => filled($row['topic'] ?? null) || filled($row['before'] ?? null) || filled($row['after'] ?? null))
+                ->values();
+
+            if ($beforeAfter->contains(fn ($row) => filled($row['topic'] ?? null) && (empty($row['before']) || empty($row['after'])))) {
+                throw ValidationException::withMessages([
+                    'before_after' => 'Add both before and after scores for each topic.',
+                ]);
+            }
+
+            $quality = collect([
+                $data['group_activities'],
+                $data['facilitation'],
+                $data['food'],
+                $data['venue'],
+            ])->merge($delivery->pluck('rating'))->filter(fn ($value) => $value !== null);
+
+            $satisfaction = max(1, min(5, (int) round((float) $quality->avg())));
+
+            $responses = [
+                'delivery' => $delivery->map(fn ($row) => [
+                    'topic' => $row['topic'] ?? null,
+                    'speaker' => $row['speaker'] ?? null,
+                    'rating' => isset($row['rating']) ? (int) $row['rating'] : null,
+                ])->all(),
+                'group_activities' => (int) $data['group_activities'],
+                'facilitation' => (int) $data['facilitation'],
+                'food' => (int) $data['food'],
+                'venue' => (int) $data['venue'],
+                'before_after' => $beforeAfter->map(fn ($row) => [
+                    'topic' => $row['topic'] ?? null,
+                    'before' => isset($row['before']) ? (int) $row['before'] : null,
+                    'after' => isset($row['after']) ? (int) $row['after'] : null,
+                ])->all(),
+                'more_topics' => $data['more_topics'] ?? null,
+            ];
+        }
         $clientUuid = $data['client_uuid'] ?? null;
 
         // Tap "send" twice on a flaky signal, or retry after a timeout the
@@ -102,10 +190,11 @@ class PublicActivityEvaluationController extends Controller
             'activity_id' => $link->activity_id,
             'activity_evaluation_link_id' => $link->id,
             'client_uuid' => $clientUuid,
-            'satisfaction' => (int) $data['satisfaction'],
+            'satisfaction' => (int) $satisfaction,
             'comments' => isset($data['comments']) && trim($data['comments']) !== ''
                 ? trim($data['comments'])
                 : null,
+            'responses' => $responses,
             'captured_at' => $this->capturedAt($data['captured_at'] ?? null, $link),
         ]);
 
@@ -140,7 +229,7 @@ class PublicActivityEvaluationController extends Controller
             return now();
         }
 
-        return $captured;
+        return $captured->setTimezone(config('app.timezone'));
     }
 
     /** @return array<int, string> */

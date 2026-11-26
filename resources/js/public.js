@@ -539,12 +539,26 @@ window.assessmentForm = function (config) {
  */
 window.activityEvaluationForm = function (config) {
     return {
-        satisfaction: 0,
+        delivery: Array.from({ length: 4 }, () => ({ topic: '', speaker: '', rating: 0 })),
+        baseRatings: [
+            { key: 'groupActivities', label: 'Participant/Group Activities' },
+            { key: 'facilitation', label: 'Facilitation of Activities by Trainers' },
+            { key: 'food', label: 'Accommodation - Food' },
+            { key: 'venue', label: 'Accommodation - Venue' },
+        ],
+        groupActivities: 0,
+        facilitation: 0,
+        food: 0,
+        venue: 0,
+        beforeAfter: Array.from({ length: 4 }, () => ({ topic: '', before: 0, after: 0 })),
+        moreTopics: '',
         comments: '',
         honeypot: '',
         clientUuid: config.clientUuid,
         maxComments: config.maxComments || 1000,
         labels: config.labels || {},
+        qualityLabels: config.qualityLabels || {},
+        knowledgeLabels: config.knowledgeLabels || {},
         submitting: false,
         submitted: false,
         closed: false,
@@ -555,13 +569,50 @@ window.activityEvaluationForm = function (config) {
             return Math.max(0, this.maxComments - this.comments.length);
         },
 
-        choose(score) {
+        rateBase(key, score) {
             if (this.submitted || this.submitting) {
                 return;
             }
 
-            this.satisfaction = score;
+            this[key] = score;
             this.error = '';
+        },
+
+        rateDelivery(index, score) {
+            if (this.submitted || this.submitting) {
+                return;
+            }
+
+            this.delivery[index].rating = score;
+            this.error = '';
+        },
+
+        rateBeforeAfter(index, field, score) {
+            if (this.submitted || this.submitting) {
+                return;
+            }
+
+            this.beforeAfter[index][field] = score;
+            this.error = '';
+        },
+
+        isBaseSelected(key, score) {
+            return this[key] === score;
+        },
+
+        isDeliverySelected(index, score) {
+            return this.delivery[index]?.rating === score;
+        },
+
+        isBeforeAfterSelected(index, field, score) {
+            return this.beforeAfter[index]?.[field] === score;
+        },
+
+        get hasBaseRatings() {
+            return this.groupActivities > 0
+                && this.facilitation > 0
+                && this.food > 0
+                && this.venue > 0;
         },
 
         async submit() {
@@ -571,8 +622,22 @@ window.activityEvaluationForm = function (config) {
 
             this.error = '';
 
-            if (!this.satisfaction) {
-                this.error = 'Choose a rating from 1 to 5, then send.';
+            if (!this.hasBaseRatings) {
+                this.error = 'Rate group activities, facilitation, food, and venue.';
+                return;
+            }
+
+            const delivery = this.delivery.filter((row) => row.topic || row.speaker || row.rating);
+
+            if (delivery.some((row) => (row.topic || row.speaker) && !row.rating)) {
+                this.error = 'Rate each topic/speaker row you fill in.';
+                return;
+            }
+
+            const beforeAfter = this.beforeAfter.filter((row) => row.topic || row.before || row.after);
+
+            if (beforeAfter.some((row) => row.topic && (!row.before || !row.after))) {
+                this.error = 'Add before and after scores for each topic.';
                 return;
             }
 
@@ -587,7 +652,13 @@ window.activityEvaluationForm = function (config) {
                         'X-Requested-With': 'XMLHttpRequest',
                     },
                     body: JSON.stringify({
-                        satisfaction: this.satisfaction,
+                        delivery,
+                        group_activities: this.groupActivities,
+                        facilitation: this.facilitation,
+                        food: this.food,
+                        venue: this.venue,
+                        before_after: beforeAfter,
+                        more_topics: this.moreTopics,
                         comments: this.comments,
                         client_uuid: this.clientUuid,
                         captured_at: new Date().toISOString(),

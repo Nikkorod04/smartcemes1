@@ -67,8 +67,10 @@
                             <td class="!text-right row-actions whitespace-nowrap">
                                 @if ($canManageBeneficiaries)
                                     <a href="{{ route('activities.attendance', $a) }}" class="btn btn-ghost !px-2 !py-1 !text-[11px]">Take attendance</a>
-                                    <a href="{{ route('activities.evaluation', $a) }}" class="btn btn-ghost !px-2 !py-1 !text-[11px]">Evaluation QR</a>
                                 @endif
+                                @can('viewEvaluation', $a)
+                                    <a href="{{ route('activities.evaluation', $a) }}" class="btn btn-ghost !px-2 !py-1 !text-[11px]">Evaluation QR</a>
+                                @endcan
                                 <button wire:click="openRecords({{ $a->id }})" class="btn btn-ghost !px-2 !py-1 !text-[11px]">Records</button>
                                 @if ($canManage)
                                     <button wire:click="openActivityForm({{ $a->id }})" class="btn btn-outline !px-2 !py-1 !text-[11px]">Edit</button>
@@ -85,6 +87,22 @@
                 </tbody>
             </table>
         </div>
+        @endif
+
+        @if ($evaluationResponses > 0 && (auth()->user()->isAdmin() || auth()->user()->isSecretary()))
+            <div class="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 bg-gray-50/50 px-5 py-3">
+                <p class="text-[11px] font-medium text-gray-400">
+                    {{ $evaluationResponses }} anonymous evaluation {{ $evaluationResponses === 1 ? 'response' : 'responses' }} across this project.
+                </p>
+                <div class="flex items-center gap-1.5">
+                    <a href="{{ route('projects.evaluation.csv', $program) }}" class="btn btn-ghost !px-2 !py-1 !text-[11px]">
+                        <x-sc.icon name="download" class="h-3.5 w-3.5" /> Evaluation CSV
+                    </a>
+                    <a href="{{ route('projects.evaluation.pdf', $program) }}" target="_blank" rel="noopener" class="btn btn-ghost !px-2 !py-1 !text-[11px]">
+                        <x-sc.icon name="download" class="h-3.5 w-3.5" /> Evaluation PDF
+                    </a>
+                </div>
+            </div>
         @endif
     </div>
 </div>

@@ -7,7 +7,9 @@ use App\Models\Activity;
 use App\Models\ActivityEvaluation;
 use App\Models\ActivityEvaluationLink;
 use App\Models\ExtensionProject;
+use App\Models\Faculty;
 use App\Models\User;
+use App\Services\ActivityEvaluationSummary;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -95,6 +97,27 @@ class ActivityEvaluationQrTest extends TestCase
         ], $overrides);
     }
 
+    protected function detailedEvaluation(Activity $activity, ActivityEvaluationLink $link, array $overrides = []): ActivityEvaluation
+    {
+        return ActivityEvaluation::create(array_merge([
+            'activity_id' => $activity->id,
+            'activity_evaluation_link_id' => $link->id,
+            'client_uuid' => (string) Str::uuid(),
+            'satisfaction' => 4,
+            'comments' => 'Clear and useful.',
+            'responses' => [
+                'delivery' => [['topic' => 'Baking', 'speaker' => 'Maria Santos', 'rating' => 5]],
+                'group_activities' => 4,
+                'facilitation' => 5,
+                'food' => 4,
+                'venue' => 3,
+                'before_after' => [['topic' => 'Baking', 'before' => 2, 'after' => 5]],
+                'more_topics' => 'Marketing',
+            ],
+            'captured_at' => now(),
+        ], $overrides));
+    }
+
     public function test_public_form_renders_for_an_active_link(): void
     {
         $project = $this->project();
@@ -106,6 +129,8 @@ class ActivityEvaluationQrTest extends TestCase
             ->assertSee('Activity Evaluation')
             ->assertSee('Community Training')
             ->assertSee('How satisfied were you with this activity?')
+            ->assertSee('Before and after this activity')
+            ->assertSee('What topic areas related to extension would you like more information on?')
             ->assertSee('Send evaluation')
             ->assertSee($project->code);
     }
@@ -152,6 +177,57 @@ class ActivityEvaluationQrTest extends TestCase
         // Public feedback is separate from the XLSX-imported aggregates.
         $this->assertNull($activity->fresh()->satisfaction_rating);
         $this->assertNull($activity->fresh()->post_assessment_score);
+    }
+
+    public function test_the_full_official_form_is_stored_and_scored(): void
+    {
+        $project = $this->project();
+        $activity = $this->activity($project);
+        $link = $this->link($activity);
+
+        $this->postJson(route('activity.evaluation.submit', ['token' => $link->token]), [
+            'delivery' => [
+                ['topic' => 'Baking', 'speaker' => 'Maria Santos', 'rating' => 5],
+            ],
+            'group_activities' => 4,
+            'facilitation' => 5,
+            'food' => 4,
+            'venue' => 3,
+            'before_after' => [
+                ['topic' => 'Baking', 'before' => 2, 'after' => 5],
+            ],
+            'more_topics' => 'Marketing',
+            'comments' => 'Very useful.',
+            'client_uuid' => (string) Str::uuid(),
+            'captured_at' => now()->toIso8601String(),
+        ])->assertCreated();
+
+        $row = ActivityEvaluation::sole();
+
+        // (5 + 4 + 5 + 4 + 3) / 5 = 4.2, rounded to 4.
+        $this->assertSame(4, $row->satisfaction);
+        $this->assertSame(5, $row->responses['delivery'][0]['rating']);
+        $this->assertSame(4, $row->responses['group_activities']);
+        $this->assertSame('Marketing', $row->responses['more_topics']);
+        $this->assertSame('Very useful.', $row->comments);
+    }
+
+    public function test_the_full_form_requires_the_core_quality_ratings(): void
+    {
+        $project = $this->project();
+        $activity = $this->activity($project);
+        $link = $this->link($activity);
+
+        $this->postJson(route('activity.evaluation.submit', ['token' => $link->token]), [
+            'delivery' => [],
+            'group_activities' => 4,
+            'facilitation' => 5,
+            'food' => 4,
+            // venue missing
+            'comments' => 'No venue score',
+        ])->assertStatus(422)->assertJsonValidationErrors('venue');
+
+        $this->assertSame(0, ActivityEvaluation::count());
     }
 
     public function test_the_same_client_uuid_is_not_stored_twice(): void
@@ -279,12 +355,52 @@ class ActivityEvaluationQrTest extends TestCase
         $this->assertSame(0, ActivityEvaluationLink::count());
     }
 
-    public function test_faculty_cannot_open_the_screen(): void
+    public function test_faculty_lead_can_open_the_screen(): void
     {
         $project = $this->project();
         $activity = $this->activity($project);
 
-        $this->actingAs($this->faculty())
+        $facultyUser = User::factory()->create(['role' => User::ROLE_FACULTY]);
+        $faculty = Faculty::create([
+            'user_id' => $facultyUser->id,
+            'employee_id' => 'LNU-2026-9001',
+        ]);
+        $project->update(['program_lead_id' => $faculty->id]);
+
+        $this->actingAs($facultyUser)
+            ->get(route('activities.evaluation', $activity))
+            ->assertOk();
+    }
+
+    public function test_assigned_faculty_can_open_the_screen(): void
+    {
+        $project = $this->project();
+        $activity = $this->activity($project);
+
+        $facultyUser = User::factory()->create(['role' => User::ROLE_FACULTY]);
+        $faculty = Faculty::create([
+            'user_id' => $facultyUser->id,
+            'employee_id' => 'LNU-2026-9002',
+        ]);
+        $activity->faculty()->attach($faculty->id);
+
+        $this->actingAs($facultyUser)
+            ->get(route('activities.evaluation', $activity))
+            ->assertOk();
+    }
+
+    public function test_unassigned_faculty_cannot_open_the_screen(): void
+    {
+        $project = $this->project();
+        $activity = $this->activity($project);
+
+        $facultyUser = User::factory()->create(['role' => User::ROLE_FACULTY]);
+        Faculty::create([
+            'user_id' => $facultyUser->id,
+            'employee_id' => 'LNU-2026-9003',
+        ]);
+
+        $this->actingAs($facultyUser)
             ->get(route('activities.evaluation', $activity))
             ->assertForbidden();
     }
@@ -400,6 +516,171 @@ class ActivityEvaluationQrTest extends TestCase
             ->test(EvaluationLinks::class, ['activity' => $activity])
             ->assertSee('3.67')
             ->assertSee('3 responses');
+    }
+
+    public function test_the_screen_shows_dimension_means_and_the_full_answers(): void
+    {
+        $project = $this->project();
+        $activity = $this->activity($project);
+        $link = $this->link($activity);
+
+        $this->detailedEvaluation($activity, $link, [
+            'satisfaction' => 4,
+            'comments' => 'Clear and useful.',
+        ]);
+
+        $this->detailedEvaluation($activity, $link, [
+            'satisfaction' => 5,
+            'comments' => 'Great session.',
+            'responses' => [
+                'delivery' => [['topic' => 'Cooking', 'speaker' => 'Ana Reyes', 'rating' => 4]],
+                'group_activities' => 5,
+                'facilitation' => 5,
+                'food' => 4,
+                'venue' => 5,
+                'before_after' => [['topic' => 'Cooking', 'before' => 3, 'after' => 5]],
+                'more_topics' => 'Marketing',
+            ],
+        ]);
+
+        Livewire::actingAs($this->secretary())
+            ->test(EvaluationLinks::class, ['activity' => $activity])
+            ->assertSee('Quality by area')
+            ->assertSee('Delivery of topic contents')
+            ->assertSee('n = 2')
+            ->assertSee('Stored answers')
+            ->assertSee('Baking')
+            ->assertSee('Cooking')
+            ->assertSee('Marketing')
+            ->assertSee('Clear and useful.')
+            ->assertSee('Whole project PDF');
+    }
+
+    public function test_the_summary_uses_only_answered_sections_and_computes_gain(): void
+    {
+        $project = $this->project();
+        $activity = $this->activity($project);
+        $link = $this->link($activity);
+
+        $this->detailedEvaluation($activity, $link);
+        $this->detailedEvaluation($activity, $link, [
+            'satisfaction' => 5,
+            'responses' => [
+                'delivery' => [['topic' => 'Cooking', 'speaker' => 'Ana Reyes', 'rating' => 4]],
+                'group_activities' => 5,
+                'facilitation' => 5,
+                'food' => 4,
+                'venue' => 5,
+                'before_after' => [['topic' => 'Cooking', 'before' => 3, 'after' => 5]],
+            ],
+        ]);
+
+        // A legacy response contributes to the headline average only.
+        ActivityEvaluation::create([
+            'activity_id' => $activity->id,
+            'activity_evaluation_link_id' => $link->id,
+            'client_uuid' => (string) Str::uuid(),
+            'satisfaction' => 4,
+            'captured_at' => now(),
+        ]);
+
+        $summary = ActivityEvaluationSummary::forActivity($activity);
+
+        $this->assertSame(3, $summary['total']);
+        $this->assertEquals(4.33, $summary['average']);
+
+        // Delivery: (5 + 4) / 2, not divided by the three responses.
+        $this->assertEquals(4.5, $summary['dimensions'][0]['mean']);
+        $this->assertSame(2, $summary['dimensions'][0]['n']);
+        $this->assertEquals(4.5, $summary['dimensions'][1]['mean']);
+
+        // Before: (2 + 3) / 2. After: (5 + 5) / 2.
+        $this->assertEquals(2.5, $summary['before_after']['before']);
+        $this->assertEquals(5.0, $summary['before_after']['after']);
+        $this->assertEquals(2.5, $summary['before_after']['gain']);
+        $this->assertSame(2, $summary['before_after']['n']);
+
+        $this->assertContains('Marketing', $summary['topic_requests']);
+    }
+
+    public function test_the_activity_csv_exports_the_stored_answers(): void
+    {
+        $project = $this->project();
+        $activity = $this->activity($project);
+        $link = $this->link($activity);
+        $this->detailedEvaluation($activity, $link);
+
+        $response = $this->actingAs($this->secretary())
+            ->get(route('activities.evaluation.csv', $activity));
+
+        $response->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $response->headers->get('content-type'));
+
+        $csv = $response->streamedContent();
+
+        $this->assertStringContainsString('Satisfaction (1-5)', $csv);
+        $this->assertStringContainsString('Topics and speakers', $csv);
+        $this->assertStringContainsString('Baking', $csv);
+        $this->assertStringContainsString('Marketing', $csv);
+        $this->assertStringContainsString('Clear and useful.', $csv);
+
+        $projectCsv = $this->actingAs($this->secretary())
+            ->get(route('projects.evaluation.csv', $project));
+
+        $projectCsv->assertOk();
+        $this->assertStringContainsString('Community Training', $projectCsv->streamedContent());
+    }
+
+    public function test_the_activity_and_project_pdfs_render_for_staff(): void
+    {
+        $project = $this->project();
+        $activity = $this->activity($project);
+        $link = $this->link($activity);
+        $this->detailedEvaluation($activity, $link);
+
+        foreach ([$this->secretary(), $this->admin()] as $user) {
+            $response = $this->actingAs($user)->get(route('activities.evaluation.pdf', $activity));
+
+            $response->assertOk();
+            $this->assertStringStartsWith('%PDF', $response->getContent());
+        }
+
+        $projectPdf = $this->actingAs($this->secretary())
+            ->get(route('projects.evaluation.pdf', $project));
+
+        $projectPdf->assertOk();
+        $this->assertStringStartsWith('%PDF', $projectPdf->getContent());
+    }
+
+    public function test_faculty_can_export_their_activity_but_not_the_project_rollup(): void
+    {
+        $project = $this->project();
+        $activity = $this->activity($project);
+        $link = $this->link($activity);
+        $this->detailedEvaluation($activity, $link);
+
+        $facultyUser = $this->faculty();
+        $faculty = Faculty::create([
+            'user_id' => $facultyUser->id,
+            'employee_id' => 'LNU-2026-9010',
+        ]);
+        $project->update(['program_lead_id' => $faculty->id]);
+
+        $this->actingAs($facultyUser)
+            ->get(route('activities.evaluation.csv', $activity))
+            ->assertOk();
+
+        $this->actingAs($facultyUser)
+            ->get(route('activities.evaluation.pdf', $activity))
+            ->assertOk();
+
+        $this->actingAs($facultyUser)
+            ->get(route('projects.evaluation.csv', $project))
+            ->assertForbidden();
+
+        $this->actingAs($facultyUser)
+            ->get(route('projects.evaluation.pdf', $project))
+            ->assertForbidden();
     }
 
     public function test_the_printable_card_renders_for_a_link(): void

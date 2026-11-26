@@ -1,6 +1,6 @@
 # Validation Audit — SmartCEMES (after-defense revision)
 
-Date: 2026-11-19
+Date: 2026-11-25
 
 This is the working record for Item 5 / D9. It lists what each form requires, the rule behind it, and the
 decision taken. The rule changes are covered by `tests/Feature/ValidationAuditTest.php` and by the updated
@@ -14,7 +14,8 @@ fixtures listed at the end.
 | Project edit | **Creation only.** Existing projects are not forced to fill the new fields when edited. |
 | Activity | Require venue and allocated budget. Participants and trainers stay optional: they are fallback/auto figures, and null still means "not recorded". |
 | Proposal | Require description (≥20 characters) and budget estimate. |
-| Beneficiary register / edit | Require age and municipality. Phone stays optional. |
+| Beneficiary register / edit | Require project, community/partner school, age 1–120, and category. Names must be letters-only; contact is optional but must use digits and separators. The project is fixed once assigned. |
+| Beneficiary import | v2 XLSX template only. The same name, contact, age, community, category, and project rules apply to every row. |
 | Assessment (staff wizard and public form) | Demographics stay optional; only names (and consent on the public form) are required. |
 | Targets | Both figures stay optional by design — "no target" must remain representable. |
 | Program creation | Unchanged: title, pillar, CESO thrust, and status remain the required set. |
@@ -65,20 +66,28 @@ Unchanged (creation-only decision): description, target beneficiaries, budget, l
 | Budget estimate | nullable | `required|numeric|min:0` | `*`, required |
 | Attachments | — | `array|max:5` + file rules | optional (existing) |
 
-### Beneficiary register / edit — `Programs\Hub`
+### Beneficiary register / edit — `Programs\Hub` and `Beneficiaries\Index`
 
 | Field | DB | Rule now | UI |
 |---|---|---|---|
-| First / last name | required | `required|string|max:255` | `*` (existing) |
-| Age | nullable | `required|integer|min:0|max:120` | `*`, required |
-| Barangay | required | `required|string|max:255` | `*` (existing) |
-| Municipality | nullable | `required|string|max:255` | `*`, required |
-| Category | required | `required|in:beneficiary_categories` | `*` (existing) |
-| Phone | nullable | `nullable|string|max:20` | optional (existing) |
+| First / middle / last name | required | `required|string|max:255` + `BeneficiaryRules::NAME_REGEX` | `*`; letters, spaces, periods, hyphens and apostrophes only |
+| Age | nullable | `required|integer|min:1|max:120` | `*`, required |
+| Community / Partner School | nullable | `required|exists:communities,id`; must be linked to the selected project | `*`, required |
+| Project | nullable | `required|exists:extension_projects,id`; fixed once assigned | `*`, required; disabled on edit when already assigned |
+| Category | required | `required|in:beneficiary_categories` | `*` |
+| Phone | nullable | `nullable|string|max:20` + `BeneficiaryRules::CONTACT_REGEX` | optional; blank stays blank and displays “No contact provided” |
 
-The Secretary's edit modal mirrors these rules. The XLSX beneficiary import is **not** changed: imported
-rows keep their own template validation, so a legacy sheet without age/municipality still imports; the
-register/edit form is the controlled path.
+The register/edit form trims names and contacts before validation. The duplicate check matches first name + last name + community within the selected project. The Secretary's edit modal mirrors these rules; the project is not editable once assigned.
+
+The beneficiary XLSX import uses the **v2** template: First Name, Middle Name, Last Name, Age, Sex, Contact Number, Community / Partner School, Beneficiary Category. Old templates are rejected. Every row is checked against the same name, contact, age, community and category rules. On confirm:
+
+- an existing person in the project is updated (a blank cell does not erase saved data);
+- a new person is created in the project;
+- a legacy person with no project is claimed into the project;
+- a person already in another project is skipped;
+- rows with errors are skipped.
+
+The `Beneficiaries\Index` registry page uses the same rules and allows the Secretary to assign a project to an unassigned legacy record.
 
 ### Assessment — `AssessmentRules`
 
@@ -129,7 +138,12 @@ date.”
 - Date-rule fixtures freeze the clock at 2026-01-01 where the 2026 dates are the subject; the past-activity
   test freezes at 2026-11-19 and uses the day before.
 - Updated for the new rules: `ProgramHubTest` (project creation), `DefenceWalkthroughTest` (project
-  community + activity venue/budget), `TrainingHoursTest` (activity venue/budget), `BeneficiaryManagementTest`
-  and `BeneficiaryImportTest` (register age/municipality).
+  community + activity venue/budget), `TrainingHoursTest` (activity venue/budget),
+  `BeneficiaryManagementTest` (registry create/edit/archive/restore, community and age rules),
+  `BeneficiaryImportTest` (v2 import, unassigned claims, old-template rejection),
+  `BeneficiaryEditTest` (project fixed once assigned, cross-project community rejection), and
+  `BeneficiaryPruneTest` (unassigned backup and cleanup command).
+- The beneficiary rules live in `App\Services\BeneficiaryRules`; the import parser/writer lives in
+  `App\Services\BeneficiaryImporter`, so the form and the XLSX path cannot drift.
 - The existing `TrainingHoursTest::test_clearing_participants_writes_null_not_zero` still passes and is the
   guard for the "not recorded" semantic.

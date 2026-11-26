@@ -198,17 +198,8 @@
         </div>
         <p class="text-[11.5px] text-gray-400 font-medium mb-3">Utilized against this project's allocated budget</p>
 
-        {{-- Owner decision 2026-09-28: doughnut, THREE slices (Allocated / Utilized / Remaining).
-             KNOWN CAVEAT, accepted deliberately. Allocated = Utilized + Remaining, so these three
-             slices do NOT partition one whole — the ring sums to 2x the allocation, and Chart.js's
-             own share-of-ring percentage would therefore UNDERSTATE utilisation (it would read 50%
-             at full spend). The centre label and the legend therefore carry the true share of the
-             ALLOCATION, so the figure cannot be misread off the geometry.
-             Do NOT "fix" this to two slices without asking the owner — it was chosen with the
-             caveat on the table.
-             `remaining` is clamped at 0 on purpose: HANDA is over-allocated by design (the D7 demo)
-             and a doughnut cannot draw a negative slice. Over-allocation is carried by the red badge
-             above and the D7 banner, not by the ring. --}}
+        {{-- Two slices only: Utilized and Remaining. The allocation is shown as
+             text below the chart, so the ring cannot imply a 2x allocation. --}}
         <div class="relative h-60">
             <canvas wire:key="budget-chart-{{ md5((string) $utilized.'-'.$budgetVsAllocation['allocated']) }}" wire:ignore x-data x-init="
                 if (Chart.getChart($refs.c)) { Chart.getChart($refs.c).destroy(); }
@@ -217,23 +208,23 @@
                 const over      = {{ $over ? 'true' : 'false' }};
                 const remaining = Math.max(0, allocated - utilized);
                 const peso      = v => '₱' + Number(v).toLocaleString('en-PH');
-                const pctOf     = v => allocated > 0 ? Math.round(v / allocated * 1000) / 10 : 0;
+                const pct       = allocated > 0 ? Math.round(utilized / allocated * 1000) / 10 : 0;
                 new Chart($refs.c, {
                     type: 'doughnut',
                     data: {
-                        labels: ['Allocated ' + peso(allocated), 'Utilized ' + peso(utilized), 'Remaining ' + peso(remaining)],
+                        labels: ['Utilized', 'Remaining'],
                         datasets: [{
-                            data: [allocated, utilized, remaining],
-                            backgroundColor: ['#003599', over ? '#ef4444' : '#F6B800', '#e5e7eb'],
+                            data: [utilized, remaining],
+                            backgroundColor: [over ? '#ef4444' : '#003599', '#e5e7eb'],
                             borderWidth: 0
                         }]
                     },
                     options: {
                         maintainAspectRatio: false,
-                        cutout: '60%',
+                        cutout: '68%',
                         plugins: {
                             legend: { position: 'bottom', labels: { boxWidth: 10, boxHeight: 10, padding: 10, font: { size: 11 } } },
-                            tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ' — ' + pctOf(ctx.parsed) + '% of allocation' } }
+                            tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + peso(ctx.parsed) } }
                         }
                     },
                     plugins: [{
@@ -249,7 +240,7 @@
                             c2.textBaseline = 'middle';
                             c2.fillStyle = over ? '#dc2626' : '#003599';
                             c2.font = '700 20px Figtree, ui-sans-serif, system-ui';
-                            c2.fillText(allocated > 0 ? pctOf(utilized) + '%' : '—', cx, cy - 7);
+                            c2.fillText(allocated > 0 ? pct + '%' : '—', cx, cy - 7);
                             c2.fillStyle = '#9ca3af';
                             c2.font = '600 10px Figtree, ui-sans-serif, system-ui';
                             c2.fillText(over ? 'over allocation' : 'of allocation', cx, cy + 11);
@@ -259,6 +250,15 @@
                 })
             " x-ref="c"></canvas>
         </div>
+        <p class="mt-3 text-center text-[11px] text-gray-400">
+            <span class="font-bold text-charcoal">₱{{ number_format($utilized) }}</span> utilized of
+            <span class="font-bold text-charcoal">₱{{ number_format($budgetVsAllocation['allocated']) }}</span> allocated
+            @if ($over)
+                <span class="font-semibold text-red-600">· over by ₱{{ number_format($utilized - $budgetVsAllocation['allocated']) }}</span>
+            @elseif ($budgetVsAllocation['pct'] !== null)
+                <span class="font-semibold text-gray-500">· ₱{{ number_format($budgetVsAllocation['remaining']) }} remaining</span>
+            @endif
+        </p>
 
     </div>
 </section>

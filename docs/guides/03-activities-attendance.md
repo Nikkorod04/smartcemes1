@@ -85,10 +85,10 @@ No warn-and-confirm — it is blocked outright. Close the form.
 
 ---
 
-## 4. Register the attendees (needed for attendance)
+## 4. Add the attendees (needed for attendance)
 
-Skip to **guide 04** now and register the 5 beneficiaries there, then come
-back. (Attendance and evaluation imports are scoped to the project's enrolled
+Skip to **guide 04** now and add the 5 beneficiaries there, then come
+back. (Attendance and evaluation imports are scoped to the project's active
 beneficiaries — the generated templates pre-fill the roster, so there is nobody
 to record until they exist.)
 
@@ -99,8 +99,8 @@ to record until they exist.)
 Attendance is import-only (v4.13) through the official template.
 
 1. On row **A1**, click **Records** → **Attendance** tab.
-2. Click **Download official template** — the 5 enrolled beneficiaries are
-   pre-filled with their Beneficiary ID, names, and barangay.
+2. Click **Download official template** — the 5 beneficiaries on the project
+   roster are pre-filled with their Beneficiary ID, names, and community/barangay.
 3. Fill the **Status** column with **Present** for all 5 (Maria, Josefina,
    Rogelio, Analyn, Eduardo). Leave a cell blank to leave that beneficiary
    unrecorded.

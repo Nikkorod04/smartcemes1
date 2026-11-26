@@ -21,11 +21,13 @@ class ActivityEvaluation extends Model
         'client_uuid',
         'satisfaction',
         'comments',
+        'responses',
         'captured_at',
     ];
 
     protected $casts = [
         'satisfaction' => 'integer',
+        'responses' => 'array',
         'captured_at' => 'datetime',
     ];
 

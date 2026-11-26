@@ -41,7 +41,7 @@ class ShareLinkArrivals extends Component
 
         $stats = $link
             ? $link->assessments()
-                ->selectRaw('count(*) as total, max(coalesce(captured_at, created_at)) as last_at')
+                ->selectRaw('count(*) as total, max(created_at) as last_at')
                 ->first()
             : null;
 

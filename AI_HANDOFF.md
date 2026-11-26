@@ -1,4 +1,8 @@
-# SMARTCEMES — AI HANDOFF
+# SMARTCEMES
+
+> **Current status (2026-11-25):** the suite is **826 tests / 3,851 assertions**. The beneficiary
+> model changed on 2026-11-20: one project per person, community/partner school, v2 XLSX import,
+> archive/restore, and a PDF roster. See `revisions.md` §53. The status line below is historical. — AI HANDOFF
 _Last updated: 2026-10-07 · **592 tests / 3402 assertions passing** · Blueprint **v4.25** · **Phases 1–5 COMPLETE · revision phases P0 + R1–R6 + §20–§35 COMPLETE · R7 (docs/hardening) IN PROGRESS — only the production deploy left** · prototype v4.3_
 
 > ## ⚠️ SESSION DISCIPLINE — a hold means a hold (added 2026-10-07)

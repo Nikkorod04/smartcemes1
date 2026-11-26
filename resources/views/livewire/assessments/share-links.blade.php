@@ -9,18 +9,10 @@
         $extending = $extendingId ? $links->firstWhere('id', $extendingId) : null;
     @endphp
 
-    <section class="pt-6">
-        <div class="flex flex-wrap items-start justify-between gap-4 mb-4">
-            <div>
-                <h1 class="secretary-form-title">Share the assessment form</h1>
-                <p class="secretary-form-subtitle">
-                    One link per barangay and period. Print or send the QR — respondents answer on their own phone, with no account.
-                </p>
-            </div>
-            <div class="flex items-center gap-2">
-                <span class="badge badge-blue">{{ $activeCount }} open</span>
-                <span class="badge badge-gray">{{ $links->count() - $activeCount }} ended</span>
-            </div>
+    <section class="pt-4">
+        <div class="flex flex-wrap items-center justify-end gap-2">
+            <span class="badge badge-blue">{{ $activeCount }} open</span>
+            <span class="badge badge-gray">{{ $links->count() - $activeCount }} ended</span>
         </div>
     </section>
 
@@ -77,12 +69,17 @@
                     <div class="flex gap-1.5" role="radiogroup" aria-label="How many days the link stays open">
                         @foreach (range(\App\Models\AssessmentLink::MIN_DAYS, \App\Models\AssessmentLink::MAX_DAYS) as $day)
                             <label @class([
-                                'flex-1 cursor-pointer rounded-lg border px-0 py-2 text-center text-[12.5px] font-bold transition',
+                                'flex-1 cursor-pointer rounded-lg border px-1 py-2 text-center transition',
                                 'border-lnu-800 bg-lnu-800 text-white shadow-sm' => $days === $day,
                                 'border-gray-200 bg-white text-gray-600 hover:border-lnu-300' => $days !== $day,
                             ])>
                                 <input type="radio" wire:model.live="days" value="{{ $day }}" class="sr-only">
-                                {{ $day }}
+                                <span class="block text-[16px] font-extrabold leading-none">{{ $day }}</span>
+                                <span @class([
+                                    'mt-0.5 block text-[10.5px] font-bold uppercase tracking-wide',
+                                    'text-white/70' => $days === $day,
+                                    'text-gray-400' => $days !== $day,
+                                ])>day{{ $day === 1 ? '' : 's' }}</span>
                             </label>
                         @endforeach
                     </div>
@@ -223,7 +220,6 @@
             <div class="flex flex-wrap items-center gap-3 border-b border-gray-100 px-5 py-4">
                 <h2 class="text-[13.5px] font-extrabold tracking-tight">All links</h2>
                 <p class="text-[11.5px] text-gray-400">Anyone on the team can extend or revoke a link. Every action is logged.</p>
-                <span class="ml-auto text-[11.5px] font-medium text-gray-400">{{ $activeCount }} open · {{ $links->count() - $activeCount }} ended</span>
             </div>
             <div class="overflow-x-auto">
                 <table class="sc-table min-w-[560px]">
@@ -323,12 +319,17 @@
                     <div class="flex gap-1.5" role="radiogroup" aria-label="New validity in days">
                         @foreach (range(\App\Models\AssessmentLink::MIN_DAYS, \App\Models\AssessmentLink::MAX_DAYS) as $day)
                             <label @class([
-                                'flex-1 cursor-pointer rounded-lg border px-0 py-2 text-center text-[12.5px] font-bold transition',
+                                'flex-1 cursor-pointer rounded-lg border px-1 py-2 text-center transition',
                                 'border-lnu-800 bg-lnu-800 text-white shadow-sm' => $extendDays === $day,
                                 'border-gray-200 bg-white text-gray-600 hover:border-lnu-300' => $extendDays !== $day,
                             ])>
                                 <input type="radio" wire:model.live="extendDays" value="{{ $day }}" class="sr-only">
-                                {{ $day }}
+                                <span class="block text-[16px] font-extrabold leading-none">{{ $day }}</span>
+                                <span @class([
+                                    'mt-0.5 block text-[10.5px] font-bold uppercase tracking-wide',
+                                    'text-white/70' => $extendDays === $day,
+                                    'text-gray-400' => $extendDays !== $day,
+                                ])>day{{ $day === 1 ? '' : 's' }}</span>
                             </label>
                         @endforeach
                     </div>

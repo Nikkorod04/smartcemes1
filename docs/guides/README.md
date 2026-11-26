@@ -32,7 +32,7 @@ data to type** and the expected result. Companion docs: `docs/adminguide.md` /
 | 01 | [create-project.md](01-create-project.md) | A new extension **project** (SIKAD-DIGITAL) with a college-prefixed auto code | Admin | — |
 | 02 | [targets.md](02-targets.md) | The university pool **and** a project's annual targets — the only two target levels | Admin | guide 01 |
 | 03 | [activities-attendance.md](03-activities-attendance.md) | 3 activities (with Days + Participants), faculty assignment, attendance import, completion | Admin | guides 01–02 |
-| 04 | [beneficiaries.md](04-beneficiaries.md) | 5 registered beneficiaries + enroll + XLSX import | Admin | guide 01 |
+| 04 | [beneficiaries.md](04-beneficiaries.md) | Add 5 project-owned beneficiaries, archive/restore, v2 XLSX import, PDF roster | Admin or Secretary | guide 01 |
 | 05 | [budget.md](05-budget.md) | Budget entries, 70% → 85% utilization, over-allocation warning | Admin | guides 01–04 |
 | 06 | [assessment-wizard.md](06-assessment-wizard.md) | A complete needs assessment (Sections I–IX) for one respondent | Faculty or Secretary | — |
 | 07 | [assessment-import.md](07-assessment-import.md) | The same assessment via the official XLSX template | Faculty or Secretary | — |

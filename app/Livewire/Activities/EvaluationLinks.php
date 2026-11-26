@@ -5,7 +5,9 @@ namespace App\Livewire\Activities;
 use App\Models\Activity;
 use App\Models\ActivityEvaluationLink;
 use App\Models\User;
+use App\Services\ActivityEvaluationSummary;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -39,11 +41,16 @@ class EvaluationLinks extends Component
 
     public int $extendDays = ActivityEvaluationLink::DEFAULT_DAYS;
 
+    /** How many of the written answers are expanded on the page. */
+    #[Locked]
+    public int $responseLimit = 10;
+
     public function mount(Activity $activity): void
     {
         $this->guard();
 
         $this->activityId = $activity->id;
+        $this->activity();
 
         // Land on the newest live link: on a field day this page is opened to
         // show the QR, not to read a form.
@@ -218,6 +225,14 @@ class EvaluationLinks extends Component
         $this->revokingId = null;
     }
 
+    /** Reveal more stored answers without re-rendering the QR canvas. */
+    public function showMoreResponses(): void
+    {
+        $this->guard();
+
+        $this->responseLimit += 20;
+    }
+
     public function render()
     {
         $activity = $this->activity();
@@ -232,6 +247,13 @@ class EvaluationLinks extends Component
 
         $selected = $links->firstWhere('id', $this->selectedId);
 
+        $summary = ActivityEvaluationSummary::forActivity($activity);
+
+        $responses = $activity->evaluations()
+            ->latest('created_at')
+            ->limit($this->responseLimit)
+            ->get(ActivityEvaluationSummary::columns());
+
         return view('livewire.activities.evaluation-links', [
             'activity' => $activity,
             'project' => $activity->program,
@@ -242,49 +264,29 @@ class EvaluationLinks extends Component
                 : null,
             'revoking' => $this->revokingId ? $links->firstWhere('id', $this->revokingId) : null,
             'extending' => $this->extendingId ? $links->firstWhere('id', $this->extendingId) : null,
-            'total' => $activity->evaluations()->count(),
-            'average' => $this->average($activity),
-            'distribution' => $this->distribution($activity),
-            'recent' => $activity->evaluations()
-                ->whereNotNull('comments')
-                ->latest('id')
-                ->limit(6)
-                ->get(['id', 'satisfaction', 'comments', 'created_at']),
+            'total' => $summary['total'],
+            'average' => $summary['average'],
+            'distribution' => $summary['distribution'],
+            'summary' => $summary,
+            'responses' => $responses,
             'activeCount' => $links->filter->isActive()->count(),
         ]);
     }
 
-    /** @return array<int, int> satisfaction score => count */
-    private function distribution(Activity $activity): array
-    {
-        $counts = $activity->evaluations()
-            ->selectRaw('satisfaction, count(*) as total')
-            ->groupBy('satisfaction')
-            ->pluck('total', 'satisfaction')
-            ->all();
-
-        return collect(range(1, 5))
-            ->mapWithKeys(fn (int $score) => [$score => (int) ($counts[$score] ?? 0)])
-            ->all();
-    }
-
-    private function average(Activity $activity): ?float
-    {
-        $value = $activity->evaluations()->avg('satisfaction');
-
-        return $value === null ? null : round((float) $value, 2);
-    }
-
     private function activity(): Activity
     {
-        return Activity::with('program')->findOrFail($this->activityId);
+        $activity = Activity::with('program')->findOrFail($this->activityId);
+
+        abort_unless(auth()->user()->can('viewEvaluation', $activity), 403);
+
+        return $activity;
     }
 
     /** Livewire updates bypass route middleware, so re-check the role. */
     private function guard(): void
     {
         abort_unless(
-            in_array(auth()->user()?->role, [User::ROLE_ADMIN, User::ROLE_SECRETARY], true),
+            in_array(auth()->user()?->role, [User::ROLE_ADMIN, User::ROLE_SECRETARY, User::ROLE_FACULTY], true),
             403,
         );
     }

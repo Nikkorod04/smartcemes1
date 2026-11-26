@@ -12,7 +12,7 @@ Status legend: **LOCKED** = agreed, safe to build against. **PROPOSED** = recomm
 ## 0. Ground rules
 
 1. **The running system is the source of truth for the manuscript.** The paper describes it; the system is not changed to match stale paper text.
-2. **No regressions.** Every existing test that passes today must still pass. The full suite is 637 test methods (~18–20 min); targeted suites run after each item, full runs twice at most (Day 5, Day 6).
+2. **No regressions.** Every existing test that passes today must still pass. The full suite is 826 tests / 3,851 assertions (~18–20 min); targeted suites run after each item, full runs twice at most (Day 5, Day 6).
 3. **Every shipped item gets a `revisions.md` entry.** This plan is the intent; `revisions.md` remains the authoritative record of what actually changed.
 4. **Docs stay honest.** `AI_HANDOFF.md`, `README.md`, and `SYSTEM_BLUEPRINT_V4.txt` are already behind six commits (through 2026-11-18). Anything built here is documented in the same pass.
 5. **No new PHP dependencies.** `composer install` on the VM is avoided; the only new package is client-side (`qrcode`) and ships through the existing asset build.

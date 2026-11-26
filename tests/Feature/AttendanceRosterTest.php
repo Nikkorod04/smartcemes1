@@ -98,6 +98,37 @@ class AttendanceRosterTest extends TestCase
             ->assertOk();
     }
 
+    public function test_admin_and_secretary_can_download_the_attendance_pdf(): void
+    {
+        $project = $this->project();
+        $activity = $this->activity($project);
+        $beneficiary = $this->beneficiary();
+
+        $activity->attendances()->create([
+            'beneficiary_id' => $beneficiary->id,
+            'attendance_date' => '2026-03-10',
+            'status' => 'present',
+        ]);
+
+        foreach ([$this->secretary(), $this->admin()] as $user) {
+            $response = $this->actingAs($user)->get(route('activities.attendance.pdf', $activity));
+
+            $response->assertOk();
+            $response->assertHeader('content-type', 'application/pdf');
+            $this->assertStringStartsWith('%PDF', $response->getContent());
+        }
+    }
+
+    public function test_faculty_cannot_download_the_attendance_pdf(): void
+    {
+        $project = $this->project();
+        $activity = $this->activity($project);
+
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_FACULTY]))
+            ->get(route('activities.attendance.pdf', $activity))
+            ->assertForbidden();
+    }
+
     public function test_faculty_cannot_open_the_roster(): void
     {
         $project = $this->project();
