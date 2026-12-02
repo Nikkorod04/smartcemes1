@@ -6245,8 +6245,8 @@ also normalised to the app timezone on save. The count was never changed.
 - `ActivityPolicy::viewEvaluation()` allows the project lead and assigned faculty
   to open the evaluation QR page for their own activities.
 - Admin and Secretary keep office-wide access; unassigned faculty are refused.
-- The activity row shows **Evaluation QR** to eligible faculty; attendance
-  remains Admin/Secretary only.
+- The activity row shows **Evaluation QR** to eligible faculty. Attendance was
+  still Admin/Secretary at that point; it was widened on 2026-12-02 (see 56).
 - `EvaluationLinks`, `EvaluationArrivals` and the printable evaluation card all
   re-check the activity policy.
 
@@ -6347,6 +6347,46 @@ access.
 - No edit/delete on a stored response.
 
 Full suite after this pass: **837 passed / 3,910 assertions**.
+
+---
+
+## 56. FACULTY ATTENDANCE ROSTER (2026-12-02)
+
+### 56.1 What changed
+
+The tablet attendance roster and its PDF were opened to faculty for the
+activities they run. The scope matches the evaluation QR exactly:
+
+- Admin and Secretary keep office-wide access.
+- The **project lead** and **faculty assigned to that activity** may take
+  attendance and export the attendance PDF for it.
+- Unassigned faculty, and faculty with no faculty record, are refused.
+
+### 56.2 How it is enforced
+
+- `ActivityPolicy::manageAttendance()` is the new ability; it shares the same
+  lead-or-assigned rule as `viewEvaluation()`.
+- The two routes (`activities.attendance`, `activities.attendance.pdf`) now use
+  `role:admin,secretary,faculty`; the policy is the real scope.
+- `TakeAttendance` re-checks the policy on mount and in `activity()`, and
+  `activityId` is `#[Locked]` so a client cannot point an update at another
+  activity.
+- `ActivityAttendancePdfController` re-checks the policy before building the
+  sheet.
+- The activity row's **Take attendance** button is now gated by
+  `@can('manageAttendance', $a)` rather than `$canManageBeneficiaries`.
+
+### 56.3 What did not change
+
+- Attendance still writes the same `Attendance` rows and the activity date.
+- The XLSX import and its templates remain Admin/Secretary only.
+- Evaluation QR access is unchanged.
+- Beneficiary management is unchanged.
+
+Tests: `AttendanceRosterTest` now covers the project lead, assigned faculty,
+unassigned faculty, the roster, the PDF, and a faculty save.
+
+Full suite after this pass: **840 passed / 3,929 assertions**.
 
 ---
 

@@ -233,12 +233,14 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/projects/{project}', Hub::class)->name('projects.show');
 
     // Tablet-first attendance roster for one activity (Phase 1 of the attendance/evaluation streamlining).
+    // Admin/Secretary office-wide; faculty only for activities they lead or are assigned to
+    // (re-checked by ActivityPolicy::manageAttendance()).
     Route::get('/activities/{activity}/attendance', TakeAttendance::class)
-        ->middleware(['auth', 'role:admin,secretary'])->name('activities.attendance');
+        ->middleware(['auth', 'role:admin,secretary,faculty'])->name('activities.attendance');
 
-    // Printable attendance sheet for one activity (Admin/Secretary only).
+    // Printable attendance sheet for one activity (same access as the roster).
     Route::get('/activities/{activity}/attendance/pdf', \App\Http\Controllers\ActivityAttendancePdfController::class)
-        ->middleware(['auth', 'role:admin,secretary'])->name('activities.attendance.pdf');
+        ->middleware(['auth', 'role:admin,secretary,faculty'])->name('activities.attendance.pdf');
 
     // Anonymous public evaluation QR for one activity (Phase 2).
     Route::get('/activities/{activity}/evaluation', EvaluationLinks::class)

@@ -7,6 +7,7 @@ use App\Models\Activity;
 use App\Models\Attendance;
 use App\Models\Beneficiary;
 use App\Models\ExtensionProject;
+use App\Models\Faculty;
 use App\Models\User;
 use App\Services\TrainingHoursService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -82,6 +83,28 @@ class AttendanceRosterTest extends TestCase
         ], $overrides));
     }
 
+    /**
+     * A faculty login that either leads the project or is assigned to the
+     * activity. The two ways into the roster are deliberately both covered.
+     */
+    protected function facultyUser(Activity $activity, ExtensionProject $project, bool $lead = false): User
+    {
+        $user = User::factory()->create(['role' => User::ROLE_FACULTY]);
+
+        $faculty = Faculty::create([
+            'user_id' => $user->id,
+            'employee_id' => 'LNU-'.strtoupper(uniqid()),
+        ]);
+
+        if ($lead) {
+            $project->update(['program_lead_id' => $faculty->id]);
+        } else {
+            $activity->faculty()->attach($faculty->id);
+        }
+
+        return $user;
+    }
+
     public function test_admin_and_secretary_can_open_the_roster(): void
     {
         $project = $this->project();
@@ -119,7 +142,58 @@ class AttendanceRosterTest extends TestCase
         }
     }
 
-    public function test_faculty_cannot_download_the_attendance_pdf(): void
+    public function test_lead_and_assigned_faculty_can_open_the_roster(): void
+    {
+        $project = $this->project();
+        $activity = $this->activity($project);
+
+        $lead = $this->facultyUser($activity, $project, true);
+        $assigned = $this->facultyUser($activity, $project);
+
+        foreach ([$lead, $assigned] as $user) {
+            $this->actingAs($user)
+                ->get(route('activities.attendance', $activity))
+                ->assertOk()
+                ->assertSee('Take attendance')
+                ->assertSee('Community Training');
+        }
+    }
+
+    public function test_unassigned_faculty_cannot_open_the_roster(): void
+    {
+        $project = $this->project();
+        $activity = $this->activity($project);
+
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_FACULTY]))
+            ->get(route('activities.attendance', $activity))
+            ->assertForbidden();
+    }
+
+    public function test_lead_and_assigned_faculty_can_download_the_attendance_pdf(): void
+    {
+        $project = $this->project();
+        $activity = $this->activity($project);
+        $beneficiary = $this->beneficiary();
+
+        $activity->attendances()->create([
+            'beneficiary_id' => $beneficiary->id,
+            'attendance_date' => '2026-03-10',
+            'status' => 'present',
+        ]);
+
+        $lead = $this->facultyUser($activity, $project, true);
+        $assigned = $this->facultyUser($activity, $project);
+
+        foreach ([$lead, $assigned] as $user) {
+            $response = $this->actingAs($user)->get(route('activities.attendance.pdf', $activity));
+
+            $response->assertOk();
+            $response->assertHeader('content-type', 'application/pdf');
+            $this->assertStringStartsWith('%PDF', $response->getContent());
+        }
+    }
+
+    public function test_unassigned_faculty_cannot_download_the_attendance_pdf(): void
     {
         $project = $this->project();
         $activity = $this->activity($project);
@@ -129,14 +203,28 @@ class AttendanceRosterTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_faculty_cannot_open_the_roster(): void
+    public function test_assigned_faculty_can_save_attendance(): void
     {
         $project = $this->project();
         $activity = $this->activity($project);
+        $maria = $this->beneficiary();
+        $project->beneficiaries()->attach($maria->id);
 
-        $this->actingAs(User::factory()->create(['role' => User::ROLE_FACULTY]))
-            ->get(route('activities.attendance', $activity))
-            ->assertForbidden();
+        $faculty = $this->facultyUser($activity, $project);
+
+        Livewire::actingAs($faculty)
+            ->test(TakeAttendance::class, ['activity' => $activity])
+            ->call('toggleStatus', $maria->id, 'present')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $row = Attendance::where('beneficiary_id', $maria->id)->sole();
+
+        $this->assertSame('present', $row->status);
+        $this->assertSame(
+            $activity->planned_start_date->toDateString(),
+            $row->attendance_date->toDateString(),
+        );
     }
 
     public function test_guests_are_redirected_and_an_unknown_activity_is_not_found(): void

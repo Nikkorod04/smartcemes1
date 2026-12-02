@@ -7,6 +7,7 @@ use App\Models\Beneficiary;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -21,6 +22,7 @@ use Livewire\Component;
 #[Layout('layouts.app')]
 class TakeAttendance extends Component
 {
+    #[Locked]
     public int $activityId;
 
     public string $search = '';
@@ -34,7 +36,7 @@ class TakeAttendance extends Component
 
         $activity->loadMissing('program');
 
-        abort_unless(auth()->user()->can('view', $activity->program), 403);
+        abort_unless(auth()->user()->can('manageAttendance', $activity), 403);
 
         $this->activityId = $activity->id;
         $this->loadStatuses();
@@ -155,7 +157,11 @@ class TakeAttendance extends Component
 
     private function activity(): Activity
     {
-        return Activity::with('program')->findOrFail($this->activityId);
+        $activity = Activity::with('program')->findOrFail($this->activityId);
+
+        abort_unless(auth()->user()->can('manageAttendance', $activity), 403);
+
+        return $activity;
     }
 
     private function loadStatuses(): void
@@ -183,7 +189,7 @@ class TakeAttendance extends Component
     private function guard(): void
     {
         abort_unless(
-            in_array(auth()->user()?->role, [User::ROLE_ADMIN, User::ROLE_SECRETARY], true),
+            in_array(auth()->user()?->role, [User::ROLE_ADMIN, User::ROLE_SECRETARY, User::ROLE_FACULTY], true),
             403,
         );
     }

@@ -263,7 +263,8 @@ Objectives: (1) centralized MySQL extension database; (2) spreadsheet import and
 **Phase 1 - attendance roster.** `/activities/{activity}/attendance` for Admin/Secretary: the enrolled
 roster, preloaded statuses, tap Present/Late/Absent/Excused, mark all present, search, sticky save. It
 writes the same `Attendance` rows and date as the import, so trainee counts and training hours stay
-consistent. The import remains the bulk/legacy path.
+consistent. The import remains the bulk/legacy path. *(2026-12-02: widened to the activity's
+project lead and assigned faculty; see `revisions.md` 56.)*
 
 **Phase 2 - evaluation QR.** `/activities/{activity}/evaluation` for Admin/Secretary: a 1-7 day session
 link, QR and printable card, live count, extend, revoke, and the public aggregate. `/e/{token}` is the

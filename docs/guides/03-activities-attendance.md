@@ -96,7 +96,12 @@ to record until they exist.)
 
 ## 5. Import attendance
 
-Attendance is import-only (v4.13) through the official template.
+There are two paths: the tablet roster (**Take attendance** on the activity row)
+for a quick in-session record, and the official XLSX template below for bulk or
+backfilled records. Both write the same attendance rows.
+
+The roster and the attendance PDF are open to Admin/Secretary and to the
+activity's project lead or assigned faculty.
 
 1. On row **A1**, click **Records** → **Attendance** tab.
 2. Click **Download official template** — the 5 beneficiaries on the project

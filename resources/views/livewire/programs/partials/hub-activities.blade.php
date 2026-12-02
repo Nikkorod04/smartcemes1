@@ -65,9 +65,9 @@
                             <td class="!text-right font-bold text-lnu-700">{{ number_format($aHours) }}</td>
                             <td><span class="badge badge-{{ config('smartcemes.status_colors')[$a->status] ?? 'gray' }}">{{ ucfirst($a->status) }}</span></td>
                             <td class="!text-right row-actions whitespace-nowrap">
-                                @if ($canManageBeneficiaries)
+                                @can('manageAttendance', $a)
                                     <a href="{{ route('activities.attendance', $a) }}" class="btn btn-ghost !px-2 !py-1 !text-[11px]">Take attendance</a>
-                                @endif
+                                @endcan
                                 @can('viewEvaluation', $a)
                                     <a href="{{ route('activities.evaluation', $a) }}" class="btn btn-ghost !px-2 !py-1 !text-[11px]">Evaluation QR</a>
                                 @endcan
